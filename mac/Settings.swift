@@ -148,8 +148,10 @@ final class Store: ObservableObject {
     private(set) var shared = Values.builtin, sharedMode = Mode.custom
     var sharedMinutes: Float { shared[.minutes] }
     var wantRules = false, wantRestart = false, changed = true, particlesChanged = false
-    private func share() { world.lock(); shared = v; sharedMode = mode; changed = true; world.unlock() }
-    func restart() { world.lock(); wantRestart = true; world.unlock() }
+    private func share() { world.lock(); shared = v; sharedMode = mode; changed = true; world.unlock(); if paused { onChange?() } }
+    func restart() { world.lock(); wantRestart = true; world.unlock(); if paused { onChange?() } }
+    var onChange: (() -> Void)?         // while paused, to draw it
+    var watched = false                 // the settings window is open
     private var last = 0, saved: Date?, hide: Timer?
     var file: URL { folder.appendingPathComponent("settings.ini") }
     func slotFile(_ n: Int) -> URL { folder.appendingPathComponent("save slot \(n + 1).ini") }
@@ -160,10 +162,10 @@ final class Store: ObservableObject {
         if let m = prefs.object(forKey: "RuleMode") as? Int { mode = Mode(rawValue: m) ?? .custom }
         load()
         for i in 0..<4 { if let on = prefs.object(forKey: switchNames[i]) as? Bool { v.switches[i] = on } }
-        if !FileManager.default.fileExists(atPath: slotFile(0).path) {      // slot 1 comes with the defaults in it
-            var ini = Store.defaultFile
-            for i in 0..<4 { ini["switches", switchNames[i]] = switchDefaults[i] ? "1" : "0" }
-            _ = ini.write(slotFile(0))
+        // someone saved over slot 1 before it was locked: keep that, in a free slot
+        if let old = Ini(file: slotFile(0)), !Values(old, base: .builtin).same(.builtin) {
+            let free = (1..<5).map(slotFile).first { !FileManager.default.fileExists(atPath: $0.path) } ?? folder.appendingPathComponent("old save slot 1.ini")
+            try? FileManager.default.moveItem(at: slotFile(0), to: free)
         }
         findSlots(); push()
     }
@@ -240,7 +242,14 @@ final class Store: ObservableObject {
     func saveRules() { edit { writeRules(&$0, v.rules) } }
 
     // ---- save slots ----
-    func findSlots() { used = Set((0..<5).filter { FileManager.default.fileExists(atPath: slotFile($0).path) }) }
+    /// Slot 1 is locked: always the original rules and settings, to get back to.
+    private func keepSlot1() {
+        guard !FileManager.default.fileExists(atPath: slotFile(0).path) else { return }
+        var ini = Store.defaultFile
+        for i in 0..<4 { ini["switches", switchNames[i]] = switchDefaults[i] ? "1" : "0" }
+        _ = ini.write(slotFile(0))
+    }
+    func findSlots() { keepSlot1(); used = Set((0..<5).filter { FileManager.default.fileExists(atPath: slotFile($0).path) }) }
     /// The slot that is on screen: custom rules, and everything as it was saved.
     func current() -> Int? {
         guard mode == .custom else { return nil }
@@ -249,6 +258,7 @@ final class Store: ObservableObject {
         }
     }
     func saveSlot(_ n: Int) {
+        guard n > 0 else { return }
         var ini = Ini(file: file) ?? Store.defaultFile
         look(); writeRules(&ini, live)
         for i in 0..<4 { ini["switches", switchNames[i]] = v.switches[i] ? "1" : "0" }
@@ -257,6 +267,7 @@ final class Store: ObservableObject {
         findSlots()
     }
     func loadSlot(_ n: Int) {
+        keepSlot1()
         guard let ini = Ini(file: slotFile(n)) else { return }
         v = Values(ini, base: .builtin); last = n
         for i in 0..<4 { prefs.set(v.switches[i], forKey: switchNames[i]) }

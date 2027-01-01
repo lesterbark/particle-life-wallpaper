@@ -1,20 +1,20 @@
 // The window between the wallpaper and the desktop icons: runs the physics, feeds it the mouse, draws.
 //
-// Two threads, like on Windows. The main one has the menu, the settings window and a check 4 times a
-// second. The other does all the work, at low priority so that the battery-saving cores can take it.
+// Two threads, like on Windows. The main one has the menu, the settings window and a check twice a second.
+// The other tells the graphics chip what to do, at low priority so that the battery-saving cores can take it.
 // Whoever touches the physics or the variables marked "shared" holds `world`.
 import AppKit
 import QuartzCore
 
-final class Wallpaper: NSObject, CAMetalDisplayLinkDelegate {
+final class Wallpaper: NSObject {
     let store: Store, renderer: Renderer
     private let window: NSWindow, view = NSView(), layer = CAMetalLayer()
-    private var timer: Timer?, scale: CGFloat = 0, locked = false, sleeping = false, builtTypes: Int32 = 0
+    private var timer: Timer?, scale: CGFloat = 0, locked = false, ticks = 0, sleeping = false, builtTypes: Int32 = 0
     // shared
-    private var size = CGSize.zero, windows: [CGRect] = [], frozen = false, moved = false
+    private var size = CGSize.zero, windows: [CGRect] = [], frozen = false
     // only the working thread
-    private var link: CAMetalDisplayLink?, loop: CFRunLoop?, rate: Float = 60
-    private var last = 0.0, phase: Float = 1, age = 0.0
+    private var link: CADisplayLink!, loop: CFRunLoop?
+    private var last = 0.0, due = 0.0, age = 0.0
     private var lastMouse: CGPoint?, velocity = CGPoint.zero, pulling = false, burst = 0.0
 
     init?(_ s: Store) {
@@ -32,17 +32,19 @@ final class Wallpaper: NSObject, CAMetalDisplayLinkDelegate {
         view.layer = layer; view.wantsLayer = true
         window.contentView = view
         poll()
+        link = view.displayLink(target: self, selector: #selector(wake(_:)))
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 30, preferred: 30)
         let ready = DispatchSemaphore(value: 0)
         let thread = Thread { [self] in
             loop = CFRunLoopGetCurrent()
-            let l = CAMetalDisplayLink(metalLayer: layer)
-            l.delegate = self; l.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
-            l.add(to: .current, forMode: .default); link = l
+            link.add(to: .current, forMode: .default)
             ready.signal()
             while true { RunLoop.current.run(mode: .default, before: .distantFuture) }
         }
         thread.name = "particles"; thread.qualityOfService = .utility; thread.start(); ready.wait()
-        timer = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in self?.poll() }
+        timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in self?.poll() }
+        timer!.tolerance = 0.1
+        s.onChange = { [weak self] in DispatchQueue.main.async { self?.poll() } }
         RunLoop.main.add(timer!, forMode: .common)
         let center = DistributedNotificationCenter.default()
         center.addObserver(forName: .init("com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in self?.locked = true }
@@ -50,10 +52,12 @@ final class Wallpaper: NSObject, CAMetalDisplayLinkDelegate {
     }
 
     /// A few times a second: other screen? edited file? anything left to see?
-    private func poll() {
-        store.poll(); store.look()
+    func poll() {
+        store.poll(); if store.watched { store.look() }
         guard let screen = NSScreen.screens.first else { return }       // the one with the menu bar
-        let f = screen.frame, seen = Self.windowsInFront()
+        let f = screen.frame, usable = screen.visibleFrame              // without the menu bar and the dock
+        ticks += 1
+        let seen = ticks % 2 == 1 ? Self.windowsInFront() : windows     // once a second: it's the costliest part
         world.lock()
         if f.size != size || screen.backingScaleFactor != scale {
             let resized = f.size != size
@@ -63,29 +67,29 @@ final class Wallpaper: NSObject, CAMetalDisplayLinkDelegate {
             CATransaction.begin(); CATransaction.setDisableActions(true)
             layer.contentsScale = scale; layer.drawableSize = CGSize(width: f.width * scale, height: f.height * scale)
             CATransaction.commit()
-            moved = true; store.changed = true
+            renderer.upload(); store.changed = true
         }
         if window.frame != f { window.setFrame(f, display: true) }
         if !window.isVisible { window.orderFront(nil) }
         if store.particlesChanged {
             store.particlesChanged = false
             let want = store[.count] > 0 ? min(max(Int32(store[.count]), 16), 65536) : max(Int32(f.width) * Int32(f.height) / 164, 16)
-            if want != npart || s_types != builtTypes { sim_init(Int32(f.width), Int32(f.height)); builtTypes = s_types; moved = true; store.changed = true }
+            if want != npart || s_types != builtTypes { sim_init(Int32(f.width), Int32(f.height)); builtTypes = s_types; renderer.upload(); store.changed = true }
         }
         windows = seen
-        let covered = (0..<48).allSatisfy { i in
-            let p = CGPoint(x: (CGFloat(i % 8) + 0.5) * f.width / 8, y: (CGFloat(i / 8) + 0.5) * f.height / 6)
+        // less than a tenth of the desktop left to see: not worth the battery
+        let hidden = (0..<160).filter { i in
+            let p = CGPoint(x: usable.minX - f.minX + (CGFloat(i % 16) + 0.5) * usable.width / 16, y: f.maxY - usable.maxY + (CGFloat(i / 16) + 0.5) * usable.height / 10)
             return seen.contains { $0.contains(p) }
-        }
+        }.count
+        let covered = hidden > 144
         frozen = store.paused
         let sleep = covered || locked || (frozen && !store.changed && !store.wantRestart && !store.wantRules)   // changes show even while paused
-        let fast: Float = store.shared.switches[1] && !ProcessInfo.processInfo.isLowPowerModeEnabled ? 60 : 30
         world.unlock()
-        guard let loop, sleep != sleeping || fast != rate else { return }
+        guard let loop, sleep != sleeping else { return }
         sleeping = sleep
         CFRunLoopPerformBlock(loop, CFRunLoopMode.defaultMode.rawValue) { [self] in
-            if fast != rate { rate = fast; link?.preferredFrameRateRange = CAFrameRateRange(minimum: fast / 2, maximum: fast, preferred: fast) }
-            link?.isPaused = sleep; last = 0; lastMouse = nil; pulling = false
+            link.isPaused = sleep; last = 0; lastMouse = nil; pulling = false
         }
         CFRunLoopWakeUp(loop)
     }
@@ -103,39 +107,48 @@ final class Wallpaper: NSObject, CAMetalDisplayLinkDelegate {
     }
 
     // ---- the working thread ----
-    func metalDisplayLink(_ l: CAMetalDisplayLink, needsUpdate u: CAMetalDisplayLink.Update) {
-        world.lock(); defer { world.unlock() }
-        let now = u.targetPresentationTimestamp, smooth = rate > 30
-        var dt = last > 0 ? min(max(now - last, 0), 0.1) : 1 / Double(rate)
+    /// 30 times a second: one physics step, and two pictures for 60 a second. The first is halfway through the
+    /// step, the second is its end.
+    @objc private func wake(_ l: CADisplayLink) {
+        let now = l.targetTimestamp
+        world.lock()
+        let smooth = store.shared.switches[1], still = frozen && !store.changed && !store.wantRestart && !store.wantRules
+        world.unlock()
+        let dt = last > 0 ? min(max(now - last, 0), 0.1) : 1.0 / 30
         last = now
-        if store.wantRestart { store.wantRestart = false; sim_scatter(); phase = 1; moved = true; store.changed = true }
+        due = abs(dt * 30 - 1) < 0.2 ? 1 : due + dt * 30        // a screen that can't do 30 a second: as many as have come due
+        if still || due < 0.999 { return }
+        guard let a = layer.nextDrawable(), let b = smooth && !frozen ? layer.nextDrawable() : a else { return }     // may wait: not while holding the lock
+
+        world.lock(); defer { world.unlock() }
+        if store.wantRestart { store.wantRestart = false; sim_scatter(); renderer.upload(); store.changed = true }
         if store.wantRules || (!frozen && store.sharedMode == .evolve && age > Double(store.sharedMinutes) * 60) {
             store.wantRules = false; age = 0
             sim_new_rules(); use_custom = 0; sim_shape_rules()
         }
+        var steps: [SimStep] = []
         if !frozen {
             age += dt
             mouse(dt)
-            if !smooth && abs(dt * 30 - 1) < 0.2 { dt = 1.0 / 30; phase = 0 }       // exactly one step per picture
-            phase += Float(dt) * 30             // 30 physics steps a second; drawing slides from one to the next
-            var steps = 0
-            while phase >= 0.9999 {
-                phase = max(phase - 1, 0)
-                if steps < 2 { if store.sharedMode == .drift { sim_walk() }; sim_step(); moved = true }
-                steps += 1
+            while due >= 0.999 {
+                due -= 1
+                if steps.count < 2 { if store.sharedMode == .drift { sim_walk() }; var s = SimStep(); sim_next(&s); steps.append(s) }
             }
         }
-        guard (smooth && !frozen) || moved || store.changed else { return }
+        due = max(due, 0)
+        let two = a !== b
+        renderer.draw(to: two ? [a.texture, b.texture] : [a.texture], look: store.shared, steps: steps, lags: two ? [s_dt / 2, 0] : [0], fresh: store.changed) { cmd in
+            if two { cmd.present(a, atTime: now); cmd.present(b, atTime: now + 1.0 / 60) } else { cmd.present(a) }
+        }
         store.changed = false
-        renderer.draw(to: u.drawable.texture, look: store.shared, back: smooth ? 1 - phase : 0, moved: moved, present: u.drawable)
-        moved = false
     }
 
     /// Only acts where the bare desktop is under the cursor. Reading the mouse this way needs no permission.
     private func mouse(_ dt: Double) {
         guard let p = CGEvent(source: nil)?.location else { return }
         let k = CGFloat(1 / max(dt * 60, 0.25)), was = lastMouse ?? p, v = store.shared; lastMouse = p
-        velocity.x += ((p.x - was.x) * k - velocity.x) * 0.35; velocity.y += ((p.y - was.y) * k - velocity.y) * 0.35
+        let f = CGFloat(1 - pow(0.65, dt * 60))
+        velocity.x += ((p.x - was.x) * k - velocity.x) * f; velocity.y += ((p.y - was.y) * k - velocity.y) * f
         let inside = CGRect(origin: .zero, size: size).contains(p) && !windows.contains { $0.contains(p) }
         var par: [Float] = [v[.hoverSize], v[.hoverPush], 0, v[.hoverDrag]]
         burst -= dt

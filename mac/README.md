@@ -65,8 +65,11 @@ You never have to do any of this again.
 - **I can't find the dots icon.** Open **Particle Wallpaper** from Applications again: the settings window appears.
 - **There's no Open Anyway button.** Do step 4 again, then look again. It goes away after about an hour.
 - **I want it gone.** Dots icon, **Quit**. Then drag **Particle Wallpaper** from Applications to the trash.
-- **Battery:** it sleeps while windows cover the desktop, and drops to 30 frames a second in Low Power Mode. **Smooth motion** off does that
-  all the time. **Pause** stops it.
+- **Battery:** it goes to sleep by itself when windows cover the desktop. **Pause** in the dots menu stops it completely.
+- **I made a mess of the settings.** Dots icon, **Load slot**, **Slot 1**. That one is always the original and can't be saved over.
+
+## Getting a newer version
+Dots icon, **Quit**. Then do steps 1 to 6 again, and click **Replace** when it asks. Your settings and slots stay.
 
 ---
 
@@ -74,8 +77,9 @@ You never have to do any of this again.
 The same rules, settings and save slots as the [Windows version](../README.md): a `save slot` file from one works on the other. They're in
 `~/Library/Application Support/Particle Wallpaper` (**Show my files** in the settings window).
 
-Apple chips can't run x86 assembly, so this one is C for the physics (4 pairs at a time, with NEON), Metal for the drawing and
-Swift for the rest. It runs the same physics tests as the assembly.
+Apple chips can't run x86 assembly, so this one is Swift and Metal. The graphics chip does the physics as well as the drawing, 60 frames a second,
+which leaves the processor almost nothing to do: it wakes up 30 times a second and asks for two frames at once. The same physics is there in C too
+(`sim.c`): that passes the tests of the assembly version, and the graphics chip is checked against it.
 
 Build it with `mac/build.sh` on a Mac with Apple's command line tools. `mac/build.sh test` also checks it. GitHub does both
-on every change, and photographs it on a real desktop (`mac/live.sh`).
+on every change, measures it, and photographs it on a real desktop (`mac/live.sh`).

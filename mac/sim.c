@@ -136,10 +136,25 @@ static inline Sum scan(Sum o, const Const *c, float x, float y, int j, int e, co
     return (Sum){fx, fy, ax, ay, crowd};
 }
 
-API void sim_step(void) {
-    int n = npart, cells = ncx * ncy;
+static void blend(void) {
     sim_shape_rules();
     for (int i = 0; i < 64; i++) rules[i] += (goal[i] - rules[i]) * MORPH;
+}
+API void sim_next(SimStep *o) {
+    blend();
+    uint32_t cols = (uint32_t)W / 40; if (cols < 1) cols = 1;
+    *o = (SimStep){W, H, (float)cols / W, cellsy, cellh, cols, (uint32_t)ncy, (uint32_t)npart, s_radius, rep, s_dt, s_damp, c_lim, c_soft,
+                   MAXSTEP / s_dt, (uint32_t)mouse_on, mouse_pos[0], mouse_pos[1], mouse_vel[0], mouse_vel[1], {0}, {0}};
+    memcpy(o->par, mouse_par, sizeof o->par);
+    for (int i = 0; i < 64; i++) o->rules[i] = rules[i] * (2 / (s_radius - rep) * s_attr);
+}
+API void sim_state(void *pos, float *vel) {
+    SimParticle *o = pos;
+    for (int i = 0; i < npart; i++) { o[i] = (SimParticle){px[i], py[i], cr[i], (uint32_t)ty[i]}; vel[2 * i] = vx[i]; vel[2 * i + 1] = vy[i]; }
+}
+API void sim_step(void) {
+    int n = npart, cells = ncx * ncy;
+    blend();
 
     // sort by grid cell
     memset(cstart, 0, sizeof(int) * (size_t)(cells + 2));

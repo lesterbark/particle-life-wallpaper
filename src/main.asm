@@ -64,6 +64,7 @@ s_defaults: WSTRING DS1
 WSTR m_used,    'Slot 1'            ; these get the slot's number written in
 WSTR m_empty,   'Slot 1 (empty)'
 WSTR m_replace, 'Slot 1 (replace)'
+WSTR m_locked,  'Slot 1 (locked)'   ; always the original, to get back to
 WSTR s_readonly, "Can't save here: this folder is read-only. Move the program somewhere like Documents."
 WSTR s_nocpu,   'This needs a processor with AVX2 (most since 2015).'
 WSTR s_nowin,   'This needs Windows 11 version 24H2 or newer.'
@@ -443,6 +444,13 @@ slot_menu:
     cmp edi, 24
     sete r12b                       ; nothing to load: gray
 .add:
+    cmp edi, 34
+    jne .number
+    test esi, esi
+    jnz .number
+    lea r10, [m_locked]
+    mov r12d, 1
+.number:
     lea eax, [rsi+'1']
     mov [r10+5*2], ax
     cmp esi, ebp
@@ -684,6 +692,9 @@ slot_save:
     push rsi
     push rdi
     sub rsp, 64
+    mov eax, 1
+    test ecx, ecx
+    jz .ret                         ; slot 1 is locked
     mov [lastslot], ecx
     call slot_file
     lea rcx, [inipath]

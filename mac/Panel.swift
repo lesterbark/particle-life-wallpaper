@@ -149,9 +149,9 @@ struct Panel: View {
                         .overlay(alignment: .bottom) { if store.used.contains(n) { Circle().fill(Color.text).frame(width: 4, height: 4).padding(.bottom, 3) } }
                 }
                 Chip(label: "Load slot \(store.slot + 1)") { store.loadSlot(store.slot) }.disabled(!store.used.contains(store.slot)).opacity(store.used.contains(store.slot) ? 1 : 0.4)
-                Chip(label: store.armed ? "Replace slot \(store.slot + 1)?" : "Save to slot \(store.slot + 1)", color: store.armed ? .warn : nil) {
+                Chip(label: store.slot == 0 ? "Slot 1 is locked" : store.armed ? "Replace slot \(store.slot + 1)?" : "Save to slot \(store.slot + 1)", color: store.armed ? .warn : nil) {
                     if store.used.contains(store.slot) && !store.armed { store.armed = true } else { store.saveSlot(store.slot) }
-                }
+                }.disabled(store.slot == 0).opacity(store.slot == 0 ? 0.4 : 1)
             }.frame(height: 30)
         }
         .font(.system(size: 13)).padding(.horizontal, 16).padding(.vertical, 12).frame(width: 440, height: 590).background(Color.back)

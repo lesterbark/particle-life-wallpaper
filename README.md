@@ -10,12 +10,12 @@ Nobody designed these shapes. Every color just likes or dislikes every other col
 | | |
 |---|---|
 | **Windows 11** | [Download](https://github.com/lesterbark/particle-life-wallpaper/releases/latest/download/particle-wallpaper.exe), then see [Quick start](#quick-start) |
-| **Mac with an Apple chip** | [Step-by-step instructions](mac/README.md) |
+| **Mac with an Apple chip** | [Download](https://github.com/lesterbark/particle-life-wallpaper/releases/latest/download/Particle-Wallpaper-Mac.zip), then follow the [step-by-step instructions](mac/README.md) |
 
 Most of this page is about the Windows version. The Mac one has the same menu, settings and save slots.
 
 ## Quick start
-1. Download `particle-wallpaper.exe` from [Releases](../../releases/latest). Put it in a folder of its own, because it
+1. Download [`particle-wallpaper.exe`](https://github.com/lesterbark/particle-life-wallpaper/releases/latest/download/particle-wallpaper.exe). Put it in a folder of its own, because it
    keeps its settings next to itself.
 2. Run it. There's no installer.
 3. Press **Win+D** to see your desktop, and move the mouse around.
@@ -51,8 +51,8 @@ Right-click the tray icon:
 | Rules: new rules every few minutes | new random rules every 3 minutes, or as often as you set |
 | Rules: random | new random rules, which then stay. Click again for others |
 | Rules: custom | fixed rules that you can edit in the settings window (default) |
-| Load slot | brings back something you saved. Slot 1 comes with the rules you start with. A check mark shows the one that is on screen, until you change something |
-| Save to slot | keeps what's on screen |
+| Load slot | brings back something you saved. Slot 1 is always the rules you start with. A check mark shows the one that is on screen, until you change something |
+| Save to slot | keeps what's on screen, in slots 2 to 5. Slot 1 is locked |
 | Membranes | glowing outlines around groups (picture below) |
 | Smooth motion | off = 30 frames a second instead of 60, for a bit over half the graphics load |
 | Mixed sizes | particles come in four sizes |
@@ -73,7 +73,7 @@ The desktop changes while you drag, and everything is saved when you let go. Dou
 **Save slots** are at the bottom of every page. Pick a number, then **Save to slot**. That keeps everything: the rules
 on screen, sliders, colors and switches. **Load slot** brings it back. A dot marks slots in use, and replacing one takes a
 second click. Random rules aren't kept until you save them. Each slot is a file next to the exe (`save slot 1.ini`), so you can send your favorite universe to a
-friend. Delete `save slot 1.ini` and restart to get the original one back.
+friend. Slot 1 is locked, so there's always a way back to the original.
 
 **Open settings file** shows the same settings as text.
 

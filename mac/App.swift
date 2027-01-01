@@ -5,7 +5,7 @@ import SwiftUI
 
 let appFolder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Particle Wallpaper")
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelegate {
     private var store: Store!, wallpaper: Wallpaper?, item: NSStatusItem!, panel: NSWindow?
 
     func applicationDidFinishLaunching(_ n: Notification) {
@@ -67,7 +67,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         m.addItem(.separator())
         let now = store.current()
         sub("Load slot") { s in for n in 0..<5 { let u = store.used.contains(n); add(s, "Slot \(n + 1)" + (u ? "" : " (empty)"), 24 + n, on: now == n, enabled: u) } }
-        sub("Save to slot") { s in for n in 0..<5 { add(s, "Slot \(n + 1)" + (store.used.contains(n) ? " (replace)" : " (empty)"), 34 + n) } }
+        sub("Save to slot") { s in for n in 0..<5 { add(s, "Slot \(n + 1)" + (n == 0 ? " (locked)" : store.used.contains(n) ? " (replace)" : " (empty)"), 34 + n, enabled: n > 0) } }
         m.addItem(.separator())
         for i in 0..<4 { add(m, switchNames[i], 6 + i, on: store.v.switches[i]) }
         m.addItem(.separator())
@@ -90,7 +90,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case 34...38: store.saveSlot(i.tag - 34)
         default: break
         }
+        wallpaper?.poll()
     }
+    func windowWillClose(_ n: Notification) { store.watched = false; panel?.contentView = nil; panel = nil }      // nothing left to keep up to date
     private func setLogin(_ on: Bool) {
         if on && !installed { tell("Move it first", "Quit, drag Particle Wallpaper into your Applications folder, open it from there, and try again."); return }
         do {
@@ -108,9 +110,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             w.contentView = NSHostingView(rootView: Panel(store: store) { [store] in
                 store!.makeFile(); NSWorkspace.shared.activateFileViewerSelecting([store!.file])
             })
-            w.center(); panel = w
+            w.delegate = self; w.center(); panel = w
         }
-        store.findSlots(); store.look()
+        store.watched = true; store.findSlots(); store.look()
         NSApp.activate(ignoringOtherApps: true); panel!.makeKeyAndOrderFront(nil)
     }
 }

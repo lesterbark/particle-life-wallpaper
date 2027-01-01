@@ -167,6 +167,7 @@ custcolors: times 16 dd 0x00FFFFFF
 WSTR t_load,    'Load slot 1'
 WSTR t_save,    'Save to slot 1'
 WSTR t_over,    'Replace slot 1?'
+WSTR t_locked,  'Slot 1 is locked'
 WSTR t_saved,   'Saved to slot 1: rules, sliders, colors and switches'
 WSTR t_loaded,  'Slot 1 loaded'
 
@@ -921,6 +922,11 @@ panel_ui:
 .noload:
     TEXT 210, 654, 96, 32, t_load, C_LINE, CENTER
 .savebutton:
+    cmp dword [slot], 0
+    jne .cansave
+    TEXT 310, 654, 114, 32, t_locked, C_LINE, CENTER
+    jmp .notice
+.cansave:
     cmp dword [armed], 0
     jne .replace
     xor edi, edi
