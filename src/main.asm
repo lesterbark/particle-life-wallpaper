@@ -15,7 +15,7 @@ extern GetWindow, SetWinEventHook, UnhookWinEvent, GetWindowThreadProcessId, Set
 extern WindowFromPoint, GetAncestor, GetCursorPos, GetAsyncKeyState, RegisterWindowMessageW
 extern CreatePopupMenu, AppendMenuW, TrackPopupMenu, DestroyMenu, SetForegroundWindow
 extern ValidateRect, LoadImageW, CheckMenuRadioItem
-extern Shell_NotifyIconW, ShellExecuteW, CopyFileW, GetFileAttributesW, GetPrivateProfileIntW
+extern MessageBoxW, WritePrivateProfileSectionW, Shell_NotifyIconW, ShellExecuteW, CopyFileW, GetFileAttributesW, GetPrivateProfileIntW
 extern RegSetKeyValueW, RegDeleteKeyValueW, RegGetValueW
 
 %define WM_TRAY    0x8001
@@ -38,16 +38,35 @@ WSTR s_name,    'ParticleWallpaper'
 WSTR s_new,     'New universe'
 WSTR s_drift,   'Rules: drift slowly'
 WSTR s_evolve,  'Rules: new universe every few minutes'
-WSTR s_fixed,   'Rules: stay fixed'
 WSTR s_own,     'Rules: custom'
-WSTR s_load,    'Load save slot'
+WSTR s_load,    'Load slot'
+WSTR s_save,    'Save to slot'
 WSTR s_panel,   'Settings...'
-WSTR s_edit,    'Open settings file'
 WSTR s_ini,     'settings.ini'
 WSTR s_dim,     'Dim loners'         ; registry value
 WSTR t_dim,     'Dim lone particles'
 WSTR s_slotfile, 'save slot 1.ini'
 WSTR s_switches, 'switches'
+%defstr D1 MEMBRANES
+%defstr D2 SMOOTH
+%defstr D3 MIXED
+%defstr D4 DIM
+%strcat DS1 'Membranes=', D1
+%strcat DS2 'Smooth motion=', D2
+%strcat DS3 'Mixed sizes=', D3
+%strcat DS4 'Dim lone particles=', D4
+s_defaults: WSTRING DS1
+    WSTRING DS2
+    WSTRING DS3
+    WSTRING DS4
+    dw 0
+WSTR m_used,    'Slot 1'            ; these get the slot's number written in
+WSTR m_empty,   'Slot 1 (empty)'
+WSTR m_replace, 'Slot 1 (replace)'
+WSTR s_readonly, "Can't save here: this folder is read-only. Move the program somewhere like Documents."
+WSTR s_nocpu,   'This needs a processor with AVX2 (most since 2015).'
+WSTR s_nowin,   'This needs Windows 11 version 24H2 or newer.'
+WSTR s_title,   'Particle wallpaper'
 WSTR s_key,     'Software\ParticleWallpaper'
 WSTR s_mode,    'RuleMode'
 WSTR s_memb,    'Membranes'          ; menu text and registry value
@@ -62,28 +81,16 @@ align 16
 c_vmix:    times 4 dd 0.35
 dirty:     dd 0                     ; from the panel: 1 = values changed, 2 = and it let go of them
 align 8
-mode:      dq 0                     ; 0 drift, 1 new universe every few min, 2 fixed, 3 from settings.ini
+mode:      dq MODE                  ; 0 drift, 1 new universe every few min, 3 custom
 modesize:  dq 4
 membsize:  dq 4
 userpause: dq 0
 smoosize:  dq 4
 mixsize:   dq 4
 dimsize:   dq 4
-%ifdef ONESIZE
-mixed:     dq 0
-%else
-mixed:     dq 1                     ; 0: every bead the same size
-%endif
-%ifdef FPS30
-smooth:    dq 0
-%else
-smooth:    dq 1                     ; 0: no in-between frames, draw only when the physics has moved
-%endif
-%ifdef NOMEMBRANE
-membranes: dq 0
-%else
-membranes: dq 1
-%endif
+mixed:     dq MIXED                 ; 0: every bead the same size
+smooth:    dq SMOOTH                ; 0: no in-between frames, draw only when the physics has moved
+membranes: dq MEMBRANES
 %ifdef BENCH
 benchleft: dd BENCH
 %endif
@@ -138,6 +145,33 @@ section .text
 global start
 start:
     sub rsp, 120
+    ; can this PC run it? Say so instead of crashing
+    lea rsi, [s_nocpu]
+    mov eax, 1
+    xor ecx, ecx
+    cpuid
+    and ecx, 1<<12 | 1<<27 | 1<<28  ; FMA, OSXSAVE, AVX
+    cmp ecx, 1<<12 | 1<<27 | 1<<28
+    jne .cant
+    mov eax, 7
+    xor ecx, ecx
+    cpuid
+    bt ebx, 5                       ; AVX2
+    jnc .cant
+    xor ecx, ecx
+    xgetbv
+    and eax, 6                      ; Windows saves the wide registers
+    cmp eax, 6
+    jne .cant
+%ifdef NOCPU                        ; to see the message
+    jmp .cant
+%endif
+    lea rsi, [s_nowin]
+    mov eax, 0x7FFE0260             ; KUSER_SHARED_DATA.NtBuildNumber
+    mov eax, [rax]
+    and eax, 0xffff
+    cmp eax, MINBUILD
+    jb .cant
     INVOKE CreateMutexW, 0, 0, s_mutex
     call GetLastError
     cmp eax, 183                    ; already running
@@ -169,8 +203,11 @@ start:
 %ifndef BENCH
     INVOKE RegGetValueW, HKCU, s_key, s_mode, 0x10, 0, mode, modesize
     cmp qword [mode], 3
-    jbe .modeok
-    mov qword [mode], 0
+    ja .custom
+    cmp qword [mode], 2             ; an old "stay fixed"
+    jne .modeok
+.custom:
+    mov qword [mode], 3
 .modeok:
     INVOKE RegGetValueW, HKCU, s_key, s_memb, 0x10, 0, membranes, membsize
     INVOKE RegGetValueW, HKCU, s_key, s_smooth, 0x10, 0, smooth, smoosize
@@ -198,11 +235,13 @@ start:
     rep movsw
     lea rcx, [inipath]
     call settings_load
-    call custom_empty               ; settings.ini was deleted: nothing to show in custom mode
-    jnz .begin
-    cmp qword [mode], 3
-    jne .begin
-    mov qword [mode], 0
+    xor ecx, ecx                    ; slot 1 comes with the defaults in it
+    call slot_file
+    lea rcx, [slotpath]
+    call settings_create
+    test eax, eax
+    jz .begin
+    INVOKE WritePrivateProfileSectionW, s_switches, s_defaults, slotpath
 .begin:
     INVOKE CreateThread, 0, 0, render_thread, 0, 0, 0
     INVOKE SetThreadPriority, rax, -1
@@ -214,6 +253,9 @@ start:
     jmp .loop
 .quit:
     INVOKE ExitProcess, 0
+.cant:
+    INVOKE MessageBoxW, 0, rsi, s_title, 0x30
+    jmp .quit
 
 ; rcx = NIM_ADD(0) / NIM_DELETE(2)
 tray:
@@ -306,29 +348,20 @@ menu:
     INVOKE AppendMenuW, rbx, 0x800, 0, 0
     INVOKE AppendMenuW, rbx, 0, 10, s_drift
     INVOKE AppendMenuW, rbx, 0, 11, s_evolve
-    INVOKE AppendMenuW, rbx, 0, 12, s_fixed
     INVOKE AppendMenuW, rbx, 0, 13, s_own
     mov rsi, [mode]
     add rsi, 10
     INVOKE CheckMenuRadioItem, rbx, 10, 13, rsi, 0
+    INVOKE AppendMenuW, rbx, 0x800, 0, 0
     call slots_find
-    call CreatePopupMenu
+    mov ecx, 24
+    call slot_menu
     mov rsi, rax
     INVOKE AppendMenuW, rbx, 0x10, rsi, s_load      ; destroyed along with the menu
-    mov [rsp+64], rdi
-    xor edi, edi
-.slot:
-    lea eax, [rdi+'1']
-    mov [pt], eax                   ; its name: one digit
-    xor r10d, r10d
-    bt [slots], edi
-    setnc r10b                      ; gray if empty
-    lea r11d, [rdi+24]
-    INVOKE AppendMenuW, rsi, r10, r11, pt
-    inc edi
-    cmp edi, NSLOTS
-    jb .slot
-    mov rdi, [rsp+64]
+    mov ecx, 34
+    call slot_menu
+    mov rsi, rax
+    INVOKE AppendMenuW, rbx, 0x10, rsi, s_save
     INVOKE AppendMenuW, rbx, 0x800, 0, 0
     xor esi, esi
     cmp dword [membranes], 0
@@ -352,7 +385,6 @@ menu:
     INVOKE AppendMenuW, rbx, rsi, 9, t_dim
     INVOKE AppendMenuW, rbx, 0x800, 0, 0
     INVOKE AppendMenuW, rbx, 0, 22, s_panel
-    INVOKE AppendMenuW, rbx, 0, 21, s_edit
     mov rsi, [userpause]
     shl esi, 3
     INVOKE AppendMenuW, rbx, rsi, 3, s_pause
@@ -379,6 +411,43 @@ menu:
     pop rbx
     ret
 
+; ecx = 24 to load, 34 to save: a menu of the slots -> rax
+slot_menu:
+    push rbx
+    push rsi
+    push rdi
+    push r12
+    sub rsp, 40
+    mov edi, ecx
+    call CreatePopupMenu
+    mov rbx, rax
+    xor esi, esi
+.l: xor r12d, r12d
+    lea r10, [m_used]
+    lea rax, [m_replace]
+    cmp edi, 34
+    cmove r10, rax
+    bt [slots], esi
+    jc .add
+    lea r10, [m_empty]
+    cmp edi, 24
+    sete r12b                       ; nothing to load: gray
+.add:
+    lea eax, [rsi+'1']
+    mov [r10+5*2], ax
+    lea r11d, [rdi+rsi]
+    INVOKE AppendMenuW, rbx, r12, r11, r10
+    inc esi
+    cmp esi, NSLOTS
+    jb .l
+    mov rax, rbx
+    add rsp, 40
+    pop r12
+    pop rdi
+    pop rsi
+    pop rbx
+    ret
+
 ; ecx = a tray menu item (the panel's buttons use the same numbers)
 command:
     push rbx
@@ -387,6 +456,8 @@ command:
     mov esi, ecx
     cmp esi, 1
     je .new
+    cmp esi, 34
+    jae .save
     cmp esi, 24
     jae .load
     cmp esi, 21
@@ -418,23 +489,19 @@ command:
 .new:
     mov qword [wantrules], 1
     jmp .done
+.save:
+    lea ecx, [rsi-34]
+    call slot_save
+    test eax, eax
+    jnz .done
+    INVOKE MessageBoxW, [hctl], s_readonly, s_title, 0x30
+    jmp .done
 .load:
     lea ecx, [rsi-24]
     call slot_load
     jmp .done
 .mode:
     sub esi, 10
-    cmp esi, 3
-    jne .setmode
-    call custom_empty
-    jnz .setmode
-    call custom_start               ; first time: begin with what's on screen
-    lea rcx, [inipath]
-    lea rdx, [custom]
-    call settings_write_rules
-    lea rcx, [inipath]
-    call settings_seen
-.setmode:
     mov [mode], rsi
     INVOKE RegSetKeyValueW, HKCU, s_key, s_mode, 4, mode, 4
     jmp .done
@@ -489,18 +556,7 @@ command:
     INVOKE DestroyWindow, [hwall]
     INVOKE ExitProcess, 0
 
-custom_empty:                       ; ZF set if every custom rule is 0. Clobbers rax, ecx, edx.
-    lea rax, [custom]
-    xor ecx, ecx
-    xor edx, edx
-.l: or edx, [rax+rcx*4]
-    inc ecx
-    cmp ecx, 64
-    jb .l
-    add edx, edx                    ; -0 is 0 too
-    ret
-
-custom_start:
+custom_start:                       ; the rules on screen become the custom ones
     push rsi
     push rdi
     lea rsi, [goal]
@@ -902,6 +958,10 @@ render_thread:
     sub rsp, 64
     INVOKE CreateWaitableTimerExW, 0, 0, 2, 0x1F0003    ; high resolution
     mov [timer], rax
+    xor eax, eax
+    cmp qword [mode], 3
+    sete al
+    mov [use_custom], eax           ; from the first step
     call poll
     INVOKE LoadImageW, [hinst], 1, 1, 0, 0, 0x40    ; our icon, default size
     mov [nid+32], rax
@@ -942,9 +1002,11 @@ render_thread:
     mov qword [wantrules], 0
     mov dword [age], 0
     call sim_new_rules
-    cmp qword [mode], 3             ; a new universe replaces your own rules until you pick them again
+    cmp qword [mode], 3
     jne .norules
-    mov qword [mode], 2
+    mov dword [use_custom], 0       ; the new ones are the custom rules now. They're only
+    call shape_rules                ; written down when the user edits or saves them
+    call custom_start
 .norules:
     mov rax, [covered]
     or rax, [userpause]

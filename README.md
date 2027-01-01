@@ -14,7 +14,9 @@ Nobody designed these shapes. Every color just likes or dislikes every other col
 
 Windows may say "Windows protected your PC" because the file isn't signed: click **More info**, then **Run anyway**.
 
-You need Windows 11 (24H2 or newer) and a processor with AVX2 (nearly all since 2015). It runs on the main monitor.
+**What you need:** Windows 11 24H2 or newer, and a processor with AVX2 (Intel Core since 2013, AMD Ryzen, and most others
+since 2015). Any graphics chip with DirectX 11 is enough, including built-in ones. It tells you if your PC can't run it.
+It runs on the main monitor.
 
 **Start it with Windows:** right-click the tray icon (by the clock, maybe behind the **^** arrow) and turn on
 **Start with Windows**. It's off until you do. If you move the exe later, turn it off and on again.
@@ -37,19 +39,22 @@ Right-click the tray icon:
 | | |
 |---|---|
 | New universe | new random rules |
-| Rules: drift slowly | the rules change little by little, so it never repeats (default) |
+| Rules: drift slowly | the rules change little by little, so it never repeats |
 | Rules: new universe every few minutes | new random rules every 3 minutes, or as often as you set |
-| Rules: stay fixed | keeps the current rules |
-| Rules: custom | the rules you made in the settings window |
-| Load save slot | brings back something you saved |
-| Membranes | the glowing outlines around groups |
+| Rules: custom | fixed rules that you can edit in the settings window (default) |
+| Load slot | brings back something you saved. Slot 1 comes with the universe you start with |
+| Save to slot | keeps what's on screen |
+| Membranes | glowing outlines around groups (picture below) |
 | Smooth motion | off = 30 frames a second instead of 60, for a bit over half the graphics load |
-| Mixed sizes | off = every particle has the same size |
-| Dim lone particles | off = particles on their own are as bright as the rest |
+| Mixed sizes | particles come in four sizes |
+| Dim lone particles | particles on their own are darker |
 | Settings... | opens the settings window |
-| Open settings file | the same settings as text |
 | Pause | freezes it |
 | Start with Windows | starts it when you sign in |
+
+With **Membranes** and **Mixed sizes** on:
+
+![membranes](docs/membranes.png)
 
 ## Settings window
 The desktop changes while you drag, and everything is saved when you let go. Double-click a slider to reset it.
@@ -58,8 +63,10 @@ The desktop changes while you drag, and everything is saved when you let go. Dou
 
 **Save slots** are at the bottom of every page. Pick a number, then **Save to slot**. That keeps everything: the rules
 on screen, sliders, colors and switches. **Load slot** brings it back. A dot marks slots in use, and replacing one takes a
-second click. Each slot is a file next to the exe (`save slot 1.ini`), so you can send your favorite universe to a
-friend.
+second click. A new universe isn't kept until you save it. Each slot is a file next to the exe (`save slot 1.ini`), so you can send your favorite universe to a
+friend. Delete `save slot 1.ini` and restart to get the original one back.
+
+**Open settings file** shows the same settings as text.
 
 **Particles**
 
@@ -100,7 +107,7 @@ has to be to get a membrane.
 - **I don't see it.** Press **Win+D**. It sits behind your icons and windows.
 - **It stopped moving.** Check that **Pause** is off. It also sleeps while windows cover the whole desktop, to save power.
 - **It's in slow motion.** Lower **Particle count** or **Interaction range**.
-- **I broke it.** Use **Reset this page** in the settings window, or exit and delete `settings.ini`.
+- **I broke it.** Use **Reset this page** in the settings window, load slot 1, or exit and delete `settings.ini`.
 - **"Can't save: this folder is read-only".** Move the exe somewhere like Documents.
 
 ## How it works

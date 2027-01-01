@@ -22,6 +22,16 @@
 %define MORPH       0.03            ; how fast new rules blend in, per step
 %define WALK        0.74            ; drift mode: random-walk size per step (range is +-50)
 %define EVOLVE_FRAMES 10800         ; "new universe" mode: every 3 min at 60 fps
+; what "Custom" starts as: row = who reacts, column = to whom, -50 = strongly attracted, 50 = repelled
+%define RULES \
+    -31.0, 49.5, 20.0, 26.0, -5.0, -8.5, -50.0, -14.0, \
+    44.5, -42.5, 50.0, 25.5, -40.0, 20.5, 38.5, -48.5, \
+    22.5, -19.0, -19.0, -17.5, -23.0, -44.0, 14.5, 30.5, \
+    48.5, -41.5, 28.5, -36.0, 46.5, -31.0, -50.0, 49.0, \
+    -4.0, 43.0, -13.5, -9.0, -26.5, 38.0, 33.5, -21.0, \
+    -6.5, -5.0, -16.0, -33.0, 19.5, -18.0, -33.0, -8.0, \
+    -6.5, 50.0, 9.0, -50.0, 50.0, -48.5, -29.5, 0.5, \
+    -13.5, -29.5, 38.0, -18.5, -34.0, 17.0, -17.5, -19.5
 ; the look: the rest of it is in shaders.hlsl
 %define COLORS      0x21D6FF, 0xFF456B, 0x61FF73, 0xB85CFF, 0xFFB333, 0x3D70FF, 0xFF73BF, 0xE6F2FF, 0x090C1A    ; 8 species, background
 %define EDGE        3.4             ; field strength where the membrane sits (1 = a lone particle)
@@ -45,3 +55,22 @@
 %define REACH       26.0            ; how far a grouped particle's body and membrane can extend
 %define REACH_ALONE 8.0             ; same for a lone bead
 %define TILE_TTL    (10/STEP_EVERY+4)                   ; the field's tail fades for 5-8 frames, then 2 buffers to clean
+; tray switches and rules mode on the first start. build.ps1 -Bench always uses these; -Def can change them
+%ifndef MEMBRANES
+%define MEMBRANES 0
+%endif
+%ifndef SMOOTH
+%define SMOOTH 1
+%endif
+%ifndef MIXED
+%define MIXED 0
+%endif
+%ifndef DIM
+%define DIM 0
+%endif
+%ifndef MODE
+%define MODE 3                     ; 0 drift, 1 new universe every few min, 3 custom
+%endif
+%ifndef MINBUILD
+%define MINBUILD 26100             ; Windows 11 24H2: where the desktop is built the way main.asm expects
+%endif

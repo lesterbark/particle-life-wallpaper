@@ -69,12 +69,15 @@ c_two:    dd 2.0
 c_gap:    dd 5.0                    ; px between the end of the core and the reach
 c_maxstep: dd MAXSTEP
 c_alone:  dd 0.8                    ; below this crowding a particle counts as alone
+align 32
+global custom
+custom:   dd RULES                 ; [custom rules], same scale as rules
 align 16
 c_reach:  dd -REACH, -REACH, REACH, REACH
 c_reach1: dd -REACH_ALONE, -REACH_ALONE, REACH_ALONE, REACH_ALONE
 c_tile:   times 4 dd TILE
 c_one4:   times 4 dd 1.0
-global s_count, s_types, s_radius, s_rep, s_attr, s_damp, s_dt, use_custom, custom, c_lim, c_soft, rng_state, mouse_on, mouse_pos, mouse_vel, mouse_par
+global s_count, s_types, s_radius, s_rep, s_attr, s_damp, s_dt, use_custom, c_lim, c_soft, rng_state, mouse_on, mouse_pos, mouse_vel, mouse_par
 align 8
 rng_state: dq 0x9E3779B97F4A7C15
 mouse_on:  dd 0
@@ -104,7 +107,6 @@ alignb 32
 rules:    resd 64                   ; [type_a][type_b], scaled by -50
 target:   resd 64                   ; where the random walk is, each in -50..50
 goal:     resd 64                   ; target after shaping: what rules blend toward
-custom:   resd 64                   ; [custom rules], same scale as rules
 pairtab:  resd 8*24                 ; per type: repelling rules, attracting rules, density weights
 ylo:      resd 8                    ; per neighbour row: y range, first cell, wrap shift
 yhi:      resd 8

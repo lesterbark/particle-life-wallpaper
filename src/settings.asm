@@ -66,7 +66,7 @@ par_pull:  dd M_PULL
 par_burst: dd M_BURST
 evolve:    dd EVOLVE_FRAMES
 look_loner: dd LONER
-dimlone:   dq 1                     ; tray switch "Dim loners"
+dimlone:   dq DIM                   ; tray switch "Dim lone particles"
 look_changed: dd 1                  ; the shaders' copy of screencb is out of date
 colors:    dd COLORS                ; 0xRRGGBB, species 1-8, then the background
 align 16
@@ -100,6 +100,7 @@ fattr:     resb 48
 fattr2:    resb 48
 boot:      resd 64                  ; the built-in values, for keys that are missing
 bootrgb:   resd 9
+bootrules: resd 64
 keybuf:    resw 4
 savebuf:   resw 64                  ; the same for writing, which another thread does
 savekey:   resw 4
@@ -253,6 +254,10 @@ settings_load:
     lea rdi, [bootrgb]
     mov ecx, 9
     rep movsd
+    lea rsi, [custom]
+    lea rdi, [bootrules]
+    mov ecx, 64
+    rep movsd
     lea rbx, [settable]
     lea rdi, [boot]
 .set:
@@ -302,8 +307,16 @@ settings_load:
     lea rdi, [custom]
     lea rdi, [rdi+r13*4]
     xor r13d, r13d
+    call parse_num
+    jnc .num
+    lea rsi, [bootrules]            ; no such line: the built-in one
+    mov eax, ebx
+    shl eax, 5
+    add rsi, rax
+    mov ecx, 8
+    rep movsd
+    jmp .rowdone
 .col:
-    vxorps xmm0, xmm0, xmm0
     call parse_num
     jnc .num
     vxorps xmm0, xmm0, xmm0
@@ -315,6 +328,7 @@ settings_load:
     inc r13d
     cmp r13d, 8
     jb .col
+.rowdone:
     inc ebx
     jmp .row
 .rowsdone:
@@ -327,18 +341,20 @@ settings_load:
     pop rbx
     ret
 
-; void settings_create(const wchar_t* path): the default file, unless there is one
+; int settings_create(const wchar_t* path): the default file, unless there is one -> eax = 1 if it was made
 global settings_create
 settings_create:
     push rbx
     sub rsp, 64
     mov rbx, rcx
     INVOKE CreateFileW, rbx, 0x40000000, 0, 0, 1, 0x80, 0
-    cmp rax, -1
-    je .ret
+    inc rax
+    jz .ret                         ; it was -1. Now eax = 0
+    dec rax
     mov rbx, rax
     INVOKE WriteFile, rbx, ini_text, ini_len, written, 0
     INVOKE CloseHandle, rbx
+    mov eax, 1
 .ret:
     add rsp, 64
     pop rbx

@@ -10,7 +10,7 @@ value = lambda e: (C.c_int if e[6] else f).from_address(e[2]).value
 tmp = os.path.join(tempfile.mkdtemp(), "settings.ini")
 def load(text): open(tmp, "w").write(text); L.settings_load(path(tmp))
 built_in = [value(e) for e in table]; rgb = a("screencb", f, 48)
-L.settings_load(path(tmp)); assert [value(e) for e in table] == built_in; colors = rgb[12:].copy(); assert colors.any()     # no file at all
+L.settings_load(path(tmp)); assert [value(e) for e in table] == built_in; rules0 = a("custom", f, 64).copy(); assert np.abs(rules0).min() > 0; colors = rgb[12:].copy(); assert colors.any()     # no file at all
 L.settings_load(path(os.path.join(root, "src", "settings.ini")))
 for e, b in zip(table, built_in): assert abs(value(e) - b) <= abs(b) * 1e-6, (e[1], value(e), b)
 assert np.array_equal(rgb[12:], colors); shipped = open(os.path.join(root, "src", "settings.ini")).read()
@@ -19,8 +19,8 @@ keys = []; sec = ""                                                             
 for line in filter(None, shipped.split("\n")):
     if line[0] == "[": sec = line[1:-1]
     elif line[0] != ";": keys.append((sec, line.split("=")[0].strip()))
-assert len(set(keys)) == len(keys) == len(table) + 6 + 9, keys
-assert (np.abs(a("custom", f, 64).reshape(8, 8)[:6, :6]) > 0).all()
+assert len(set(keys)) == len(keys) == len(table) + 8 + 9, keys
+assert np.allclose(a("custom", f, 64), rules0, atol=1e-4)
 print(f"{len(table)} settings: shipped file = built-in values  ok")
 
 for junk in ("abc", "", "-", ".", "1e999", "99999999999999999999999", "-99999999999999999999999.5", "0.00000000000000000000001", "--5", "NaN", "5 ; note"):

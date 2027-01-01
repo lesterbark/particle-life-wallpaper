@@ -145,7 +145,8 @@ rowtab_end:
   %error "rowtab and settable don't match"
 %endif
 tabnames:  dq t_sim, t_rules, t_random, t_mouse, t_look
-modenames: dq t_drift, t_evolve, t_fixed, t_own
+modebuttons: dq t_drift, t_evolve, t_own       ; text; mode, x, width
+           dd 0, 16, 112, 1, 132, 176, 3, 312, 112
 switches:  dq s_memb, membranes, s_smooth, smooth, s_mixed, mixed, t_dim, dimlone     ; commands 6-9
 pow10:     dd 1.0, 10.0, 100.0, 1000.0
 f_abs:     dd 0x7fffffff
@@ -183,7 +184,6 @@ WSTR t_mouse,   'Mouse'
 WSTR t_look,    'Look'
 WSTR t_drift,   'Drift slowly'
 WSTR t_evolve,  'New every few minutes'
-WSTR t_fixed,   'Stay fixed'
 WSTR t_own, 'Custom'
 WSTR t_reset, 'Reset this page'
 WSTR t_file,    'Open settings file'
@@ -753,23 +753,19 @@ panel_ui:
 .rules:
     xor ebx, ebx
 .mode:
-    mov r12d, ebx
-    and r12d, 1
-    imul r12d, r12d, 206
-    add r12d, 16
-    mov r14d, ebx
-    shr r14d, 1
-    imul r14d, r14d, 38
-    add r14d, 58
-    lea rax, [modenames]
+    lea rax, [modebuttons]
     mov rsi, [rax+rbx*8]
+    lea ecx, [rbx+rbx*2]
+    mov ebp, [rax+rcx*4+24]
+    mov r12d, [rax+rcx*4+28]
+    mov r14d, [rax+rcx*4+32]
     xor edi, edi
-    cmp rbx, [mode]
+    cmp rbp, [mode]
     sete dil
-    lea ebp, [rbx+10]
-    BUTTON r12d, r14d, 202, 34, rsi, ebp, edi
+    add ebp, 10
+    BUTTON r12d, 76, r14d, 36, rsi, ebp, edi
     inc ebx
-    cmp ebx, 4
+    cmp ebx, 3
     jb .mode
     TEXT 24, 138, 392, 20, t_legend, C_MUTED, LEFT_ | SMALLF
     ; the grid: 8 x 8 at most
