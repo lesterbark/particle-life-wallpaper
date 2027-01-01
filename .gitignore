@@ -1,0 +1,5 @@
+build/
+*.exe
+/settings.ini
+__pycache__/
+/save slot *.ini
