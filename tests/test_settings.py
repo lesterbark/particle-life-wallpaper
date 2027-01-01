@@ -47,3 +47,14 @@ for name, text in {"fast and icy": "[physics]\nspeed=3\nglide=.99\nforce=5", "lo
     for _ in range(80):
         L.sim_step(); L.sim_mark_tiles(); assert np.isfinite(px).all() and np.isfinite(py).all() and px.min() >= 0 and px.max() < 1920 and py.min() >= 0 and py.max() < 1080, name
     print(f"{name}: {n} particles stay on screen  ok")
+
+other = tmp + "2"; same = lambda a, b: (open(tmp, "w").write(a), open(other, "w").write(b), L.settings_same(path(tmp), path(other)))[2]
+assert same(shipped, shipped) and same(shipped, "") and same("", shipped) and same(shipped, shipped.replace("size = 1\n", "size = 1.00 ; x\n").replace("21D6FF", "#21d6ff"))
+for e in table:
+    line = next(l for l in shipped.split("\n") if l.startswith(e[1] + " = ")); v = float(line.split("=")[1])
+    assert not same(shipped, shipped.replace("\n" + line, f"\n{e[1]} = {v + (.005 if e[5] != 3600 else .25)}")), e[1]
+for i in range(1, 9):
+    for start, end in (("[custom rules]", "[mouse]"), ("[colors]", None)):
+        a0 = shipped.index(start); part = shipped[a0:shipped.index(end) if end else None]; line = next(l for l in part.split("\n") if l.startswith(f"{i} = "))
+        new = line[:-4] + ("0.07" if end else "1234"); assert not same(shipped, shipped[:a0] + part.replace(line, new) + shipped[a0 + len(part):]), (start, i)
+assert not same(shipped, shipped.replace("090C1A", "090C1B")); print("same or not: spots every single setting, rule and color; spelling doesn't matter  ok")

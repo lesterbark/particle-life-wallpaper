@@ -89,6 +89,8 @@ c_ten:     dq 10.0
 c_m50s:    dd -50.0
 c_two_:    dd 2.0
 c_mtwo:    dd -2.0
+c_same:    dd 0.0004                ; numbers closer than this are the same
+c_inv50:   dd -0.02
 have_boot: dd 0
 ini_text:  incbin "src/settings.ini"
 ini_len:   equ $ - ini_text
@@ -104,6 +106,11 @@ bootrules: resd 64
 keybuf:    resw 4
 savebuf:   resw 64                  ; the same for writing, which another thread does
 savekey:   resw 4
+cmpbuf:    resw 512
+cmpkey:    resw 4
+alignb 16
+nums_a:    resd 8                   ; the same line from two files
+nums_b:    resd 8
 alignb 8
 written:   resq 1
 initime:   resq 1                   ; when the file was last saved
@@ -426,6 +433,171 @@ settings_write_rules:
     pop rdi
     pop rsi
     pop rbx
+    ret
+
+; The numbers on one line of a settings file, as written there. rcx = section, rdx = key,
+; r8 = path, r9 = where to put them, r10d = how many -> CF set if there are none
+read_nums:
+    push rbx
+    push rsi
+    push rdi
+    sub rsp, 48
+    mov rdi, r9
+    mov ebx, r10d
+    mov rsi, r8
+    mov r11, rcx
+    mov r10, rdx
+    INVOKE GetPrivateProfileStringW, r11, r10, i_none, cmpbuf, 500, rsi
+    lea rsi, [cmpbuf]
+    call parse_num
+    jc .ret
+.l: vmovss [rdi], xmm0
+    add rdi, 4
+    dec ebx
+    jz .ret                         ; (dec keeps CF, which is clear)
+    call parse_num
+    jnc .l
+    vxorps xmm0, xmm0, xmm0
+    clc
+    jmp .l
+.ret:
+    lea rsp, [rsp+48]
+    pop rdi
+    pop rsi
+    pop rbx
+    ret
+
+; int settings_same(const wchar_t* a, const wchar_t* b): do both files mean the same rules,
+; sliders and colors? Missing lines count as the built-in values. Call settings_load first.
+global settings_same
+settings_same:
+    push rbx
+    push rbp
+    push rsi
+    push rdi
+    push r12
+    push r13
+    push r14
+    sub rsp, 48
+    mov r12, rcx
+    mov r13, rdx
+    ; the rules first: they're what usually differs
+    xor ebx, ebx
+.rule:
+    lea eax, [rbx+'1']
+    mov [cmpkey], eax
+    mov eax, ebx
+    shl eax, 5
+    lea rsi, [bootrules]
+    add rsi, rax
+    vbroadcastss ymm0, [c_inv50]
+    vmulps ymm0, ymm0, [rsi]
+    vmovups [nums_a], ymm0
+    vmovups [nums_b], ymm0
+    vzeroupper
+    lea rdi, [i_own]
+    lea rsi, [cmpkey]
+    mov ebp, 8
+    call .line
+    jnz .differ
+    inc ebx
+    cmp ebx, 8
+    jb .rule
+    lea rbx, [settable]
+    lea r14, [boot]
+.value:
+    vmovss xmm0, [r14]
+    cmp dword [rbx+36], 0
+    je .float
+    vcvtsi2ss xmm0, xmm0, dword [r14]
+.float:
+    vdivss xmm0, xmm0, [rbx+32]
+    vmovss [nums_a], xmm0
+    vmovss [nums_b], xmm0
+    mov rdi, [rbx]
+    mov rsi, [rbx+8]
+    mov ebp, 1
+    call .line
+    jnz .differ
+    add r14, 4
+    add rbx, SETSIZE
+    lea rax, [settable_end]
+    cmp rbx, rax
+    jb .value
+    xor ebx, ebx
+.color:
+    lea eax, [rbx+'1']
+    mov [cmpkey], eax
+    lea rsi, [cmpkey]
+    lea rax, [i_bg]
+    cmp ebx, 8
+    cmove rsi, rax
+    mov rdi, r12
+    call .hex
+    mov ebp, eax
+    mov rdi, r13
+    call .hex
+    cmp eax, ebp
+    jne .differ
+    inc ebx
+    cmp ebx, 9
+    jb .color
+    mov eax, 1
+    jmp .ret
+.differ:
+    xor eax, eax
+.ret:
+    add rsp, 48
+    pop r14
+    pop r13
+    pop r12
+    pop rdi
+    pop rsi
+    pop rbp
+    pop rbx
+    ret
+.line:                              ; rdi = section, rsi = key, ebp = count -> ZF set if the same
+    sub rsp, 40
+    mov rcx, rdi
+    mov rdx, rsi
+    mov r8, r12
+    lea r9, [nums_a]
+    mov r10d, ebp
+    call read_nums
+    mov rcx, rdi
+    mov rdx, rsi
+    mov r8, r13
+    lea r9, [nums_b]
+    mov r10d, ebp
+    call read_nums
+    lea r8, [nums_a]
+    lea r9, [nums_b]
+    xor eax, eax
+    vbroadcastss xmm2, [c_sign]
+.n: vmovss xmm0, [r8+rbp*4-4]
+    vsubss xmm0, xmm0, [r9+rbp*4-4]
+    vandnps xmm0, xmm2, xmm0        ; absolute
+    vucomiss xmm0, [c_same]
+    ja .no
+    dec ebp
+    jnz .n
+    jmp .out
+.no:
+    inc eax
+.out:
+    add rsp, 40
+    test eax, eax
+    ret
+.hex:                               ; rdi = path, rsi = key, ebx = color number -> eax
+    sub rsp, 56
+    INVOKE GetPrivateProfileStringW, i_color, rsi, i_none, cmpbuf, 500, rdi
+    push rsi
+    lea rsi, [cmpbuf]
+    call parse_hex
+    pop rsi
+    lea rcx, [bootrgb]
+    cmovc eax, [rcx+rbx*4]
+    lea rsp, [rsp+56]
     ret
 
 ; void settings_seen(const wchar_t* path): we wrote the file ourselves, so don't reload it

@@ -28,7 +28,7 @@ try {
   & $nasm -f win64 -o build\sim.obj  src\settings.asm;  if ($LASTEXITCODE) { throw 'nasm sim' }
   & $link @opts /out:particle-wallpaper.exe build\main.obj @sys
   if ($LASTEXITCODE) { throw 'link exe (is it still running? Exit it from the tray)' }
-  $exports = 'sim_init','sim_scatter','sim_apply','settings_load','settings_create','settings_write_rules','settable','settable_end','screencb','s_count','s_types','s_radius','s_rep','s_attr','s_damp','s_dt','use_custom','custom','sim_step','sim_export','sim_new_rules','sim_walk','sim_snap_rules','sim_mark_tiles','sim_list_tiles','tilew','tileh','px','py','vx','vy','ty','cr','npart','rules','target','mouse_on','mouse_pos','mouse_vel','mouse_par','rng_state','c_lim','c_soft' |
+  $exports = 'sim_init','sim_scatter','sim_apply','settings_load','settings_create','settings_same','settings_write_rules','settable','settable_end','screencb','s_count','s_types','s_radius','s_rep','s_attr','s_damp','s_dt','use_custom','custom','sim_step','sim_export','sim_new_rules','sim_walk','sim_snap_rules','sim_mark_tiles','sim_list_tiles','tilew','tileh','px','py','vx','vy','ty','cr','npart','rules','target','mouse_on','mouse_pos','mouse_vel','mouse_par','rng_state','c_lim','c_soft' |
     ForEach-Object { if ($_ -match '^(sim|settings)_') { "/export:$_" } else { "/export:$_,DATA" } }
   & $link /nologo /dll /noentry /nodefaultlib @exports "/libpath:$libs" /out:build\sim.dll build\sim.obj kernel32.lib
   if ($LASTEXITCODE) { throw 'link dll' }

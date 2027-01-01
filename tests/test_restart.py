@@ -1,6 +1,6 @@
 """Restart particles: everyone somewhere random and standing still, same rules, same number."""
 import ctypes as C, numpy as np, os
-L = C.CDLL(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "build", "sim.dll")); f = C.c_float
+L = C.CDLL(os.environ.get("SIM_LIB") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "build", "sim.dll")); f = C.c_float
 L.sim_new_rules(); L.sim_init(1920, 1080); a = lambda k, n: np.ctypeslib.as_array((f * n).in_dll(L, k)); n = C.c_int.in_dll(L, "npart").value
 for _ in range(300): L.sim_step()
 px, py, vx, vy, rules, target = a("px", n), a("py", n), a("vx", n), a("vy", n), a("rules", 64), a("target", 64)

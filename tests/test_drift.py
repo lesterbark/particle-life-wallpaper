@@ -1,6 +1,6 @@
 """Rule drift stays in range and keeps moving."""
 import ctypes as C, numpy as np, os, sys
-L = C.CDLL(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "build", "sim.dll"))
+L = C.CDLL(os.environ.get("SIM_LIB") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "build", "sim.dll"))
 a = lambda k, t, m: np.ctypeslib.as_array((t * m).in_dll(L, k))
 W, H = 1920, 1080; f = C.c_float; bad = 0
 L.sim_init(W, H); n = C.c_int.in_dll(L, "npart").value

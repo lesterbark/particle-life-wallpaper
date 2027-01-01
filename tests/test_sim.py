@@ -1,7 +1,7 @@
 """Checks the assembly against a direct all-pairs port of the original compute.glsl, then times it."""
 import ctypes as C, numpy as np, os, sys, time
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-L = C.CDLL(os.path.join(root, "build", "sim.dll"))
+L = C.CDLL(os.environ.get("SIM_LIB") or os.path.join(root, "build", "sim.dll"))
 MAXN = 65536
 g = lambda n, t, k: np.ctypeslib.as_array((t * k).in_dll(L, n))
 W, H = 1920, 1080

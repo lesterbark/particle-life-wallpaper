@@ -1,6 +1,6 @@
 """Hover, pull and burst, over several universes and spots."""
 import ctypes as C, numpy as np, os, sys
-L = C.CDLL(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "build", "sim.dll"))
+L = C.CDLL(os.environ.get("SIM_LIB") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "build", "sim.dll"))
 W, H = 1920, 1080
 a = lambda k, t, m: np.ctypeslib.as_array((t * m).in_dll(L, k))
 f = C.c_float; on = C.c_int.in_dll(L, "mouse_on")

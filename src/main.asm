@@ -105,6 +105,7 @@ exepath:   resw 600
 inipath:   resw 600
 slotpath:  resw 600
 slotname:  resq 1                   ; where its file name starts
+lastslot:  resd 1                   ; the one loaded or saved last
 slots:     resd 1                   ; a bit for each save slot in use
 alignb 8
 hinst:     resq 1
@@ -419,8 +420,15 @@ slot_menu:
     push rsi
     push rdi
     push r12
-    sub rsp, 40
+    push rbp
+    sub rsp, 32
     mov edi, ecx
+    mov ebp, -1
+    cmp edi, 24
+    jne .build
+    call slot_current
+    mov ebp, eax
+.build:
     call CreatePopupMenu
     mov rbx, rax
     xor esi, esi
@@ -437,13 +445,18 @@ slot_menu:
 .add:
     lea eax, [rsi+'1']
     mov [r10+5*2], ax
+    cmp esi, ebp
+    jne .plain
+    or r12d, 8                      ; check mark
+.plain:
     lea r11d, [rdi+rsi]
     INVOKE AppendMenuW, rbx, r12, r11, r10
     inc esi
     cmp esi, NSLOTS
     jb .l
     mov rax, rbx
-    add rsp, 40
+    add rsp, 32
+    pop rbp
     pop r12
     pop rdi
     pop rsi
@@ -611,12 +624,67 @@ slot_file:                          ; ecx = 0-4: point slotpath at it
     pop rsi
     ret
 
+; -> eax = the slot that is on screen, or -1: custom rules, and everything as it was saved.
+; Compares instead of remembering, so it's right after a restart, an edit or an undo too.
+slot_current:
+    push rbx
+    push rsi
+    push rdi
+    push r12
+    sub rsp, 40
+    cmp qword [mode], 3
+    jne .none
+    mov ebx, [lastslot]             ; if two slots are the same, prefer this one
+    mov r12d, NSLOTS
+.slot:
+    bt [slots], ebx
+    jnc .next
+    mov ecx, ebx
+    call slot_file
+    lea rcx, [inipath]
+    lea rdx, [slotpath]
+    call settings_same
+    test eax, eax
+    jz .next
+    lea rsi, [switches]
+    lea rdi, [rsi+4*16]
+.switch:
+    mov rax, [rsi+8]
+    mov r10d, [rax]
+    INVOKE GetPrivateProfileIntW, s_switches, [rsi], r10, slotpath
+    mov rcx, [rsi+8]
+    cmp eax, [rcx]
+    jne .next
+    add rsi, 16
+    cmp rsi, rdi
+    jb .switch
+    mov eax, ebx
+    jmp .ret
+.next:
+    inc ebx
+    cmp ebx, NSLOTS
+    jb .same
+    xor ebx, ebx
+.same:
+    dec r12d
+    jnz .slot
+.none:
+    mov eax, -1
+.ret:
+    add rsp, 40
+    pop r12
+    pop rdi
+    pop rsi
+    pop rbx
+    ret
+
 ; ecx = 0-4: save everything there -> eax = 0 if that failed
 slot_save:
     push rbx
     push rsi
     push rdi
     sub rsp, 64
+    mov [lastslot], ecx
     call slot_file
     lea rcx, [inipath]
     call settings_create
@@ -657,6 +725,7 @@ slot_load:
     push rsi
     push rdi
     sub rsp, 64
+    mov [lastslot], ecx
     call slot_file
     INVOKE CopyFileW, slotpath, inipath, 0
     test eax, eax

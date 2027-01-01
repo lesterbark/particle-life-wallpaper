@@ -1,10 +1,18 @@
 # Particle Life Wallpaper
 
-Tiny colored creatures that build themselves on your Windows desktop, behind your icons. They react to your mouse.
+Tiny colored creatures that build themselves on your desktop, behind your icons. They react to your mouse.
 
 ![preview](docs/preview.gif)
 
 Nobody designed these shapes. Every color just likes or dislikes every other color, and the rest happens by itself.
+
+## Get it
+| | |
+|---|---|
+| **Windows 11** | [Download](https://github.com/lesterbark/particle-life-wallpaper/releases/latest/download/particle-wallpaper.exe), then see [Quick start](#quick-start) |
+| **Mac with an Apple chip** | [Step-by-step instructions](mac/README.md) |
+
+Most of this page is about the Windows version. The Mac one has the same menu, settings and save slots.
 
 ## Quick start
 1. Download `particle-wallpaper.exe` from [Releases](../../releases/latest). Put it in a folder of its own, because it
@@ -43,7 +51,7 @@ Right-click the tray icon:
 | Rules: new rules every few minutes | new random rules every 3 minutes, or as often as you set |
 | Rules: random | new random rules, which then stay. Click again for others |
 | Rules: custom | fixed rules that you can edit in the settings window (default) |
-| Load slot | brings back something you saved. Slot 1 comes with the rules you start with |
+| Load slot | brings back something you saved. Slot 1 comes with the rules you start with. A check mark shows the one that is on screen, until you change something |
 | Save to slot | keeps what's on screen |
 | Membranes | glowing outlines around groups (picture below) |
 | Smooth motion | off = 30 frames a second instead of 60, for a bit over half the graphics load |
@@ -113,7 +121,8 @@ has to be to get a membrane.
 - **"Can't save: this folder is read-only".** Move the exe somewhere like Documents.
 
 ## How it works
-It's written in x86-64 assembly, with no libraries beyond Windows itself. The exe is about 125 KB.
+The Windows version is written in x86-64 assembly, with no libraries beyond Windows itself. The exe is about 125 KB. The Mac version is
+[C, Metal and Swift](mac/README.md#for-the-curious).
 
 - **Physics** runs on one CPU core, 8 pairs at a time (AVX2). Particles are sorted into a fine grid, so each one only
   looks at its neighbors: 12,600 particles take about 4 ms per step, 30 steps a second.
@@ -135,7 +144,7 @@ All the code here is new. What's different:
   density.
 
 ## Build it
-Needs [NASM 3](https://nasm.us) on PATH, and Visual Studio 2022 with the C++ tools and a Windows SDK. Exit the running
+For the Mac version, see [its page](mac/README.md#for-the-curious). The Windows one needs [NASM 3](https://nasm.us) on PATH, and Visual Studio 2022 with the C++ tools and a Windows SDK. Exit the running
 wallpaper, then run `build.ps1`.
 
 - `src/sim.asm`: physics. `src/gfx.asm` and `src/shaders.hlsl`: drawing. `src/settings.asm` and `src/panel.asm`: the

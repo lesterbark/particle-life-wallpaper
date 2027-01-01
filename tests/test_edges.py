@@ -1,6 +1,6 @@
 """Particles exactly on edges and corners of the screen and of grid cells must not crash or escape."""
 import ctypes as C, numpy as np, os
-L = C.CDLL(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "build", "sim.dll"))
+L = C.CDLL(os.environ.get("SIM_LIB") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "build", "sim.dll"))
 f = C.c_float; a = lambda k, t, m: np.ctypeslib.as_array((t * m).in_dll(L, k))
 for W, H in ((1920, 1080), (1366, 768), (2560, 1440), (3840, 2160), (1080, 1920)):
     L.sim_init(W, H); n = C.c_int.in_dll(L, "npart").value; px, py = a("px", f, n), a("py", f, n); rng = np.random.default_rng(W)
