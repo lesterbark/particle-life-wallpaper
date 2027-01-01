@@ -31,18 +31,19 @@ These work on the empty desktop:
 | Move | pushes and drags particles |
 | Hold the left button | gravity: pulls them in |
 | Let go | a burst |
-| Left-click the tray icon | a new universe |
+| Left-click the tray icon | restarts the particles from random places |
 
 ## Tray menu
 Right-click the tray icon:
 
 | | |
 |---|---|
-| New universe | new random rules |
+| Restart particles | scatters them to random places. The rules stay the same |
 | Rules: drift slowly | the rules change little by little, so it never repeats |
-| Rules: new universe every few minutes | new random rules every 3 minutes, or as often as you set |
+| Rules: new rules every few minutes | new random rules every 3 minutes, or as often as you set |
+| Rules: random | new random rules, which then stay. Click again for others |
 | Rules: custom | fixed rules that you can edit in the settings window (default) |
-| Load slot | brings back something you saved. Slot 1 comes with the universe you start with |
+| Load slot | brings back something you saved. Slot 1 comes with the rules you start with |
 | Save to slot | keeps what's on screen |
 | Membranes | glowing outlines around groups (picture below) |
 | Smooth motion | off = 30 frames a second instead of 60, for a bit over half the graphics load |
@@ -63,7 +64,7 @@ The desktop changes while you drag, and everything is saved when you let go. Dou
 
 **Save slots** are at the bottom of every page. Pick a number, then **Save to slot**. That keeps everything: the rules
 on screen, sliders, colors and switches. **Load slot** brings it back. A dot marks slots in use, and replacing one takes a
-second click. A new universe isn't kept until you save it. Each slot is a file next to the exe (`save slot 1.ini`), so you can send your favorite universe to a
+second click. Random rules aren't kept until you save them. Each slot is a file next to the exe (`save slot 1.ini`), so you can send your favorite universe to a
 friend. Delete `save slot 1.ini` and restart to get the original one back.
 
 **Open settings file** shows the same settings as text.
@@ -72,8 +73,8 @@ friend. Delete `save slot 1.ini` and restart to get the original one back.
 
 | | |
 |---|---|
-| Particle count | auto = picks for your screen. Twice as many costs about four times the CPU. Restarts the universe |
-| Number of colors | 1 to 8. Restarts the universe |
+| Particle count | auto = picks for your screen. Twice as many costs about four times the CPU. Restarts the particles |
+| Number of colors | 1 to 8. Restarts the particles |
 | Particle size | |
 | Simulation speed | |
 | Momentum | low = they stop as soon as nothing pushes them, high = they keep gliding |
@@ -83,8 +84,9 @@ friend. Delete `save slot 1.ini` and restart to get the original one back.
 | Crowding limit | attraction fades where it's more crowded than this. Higher = denser groups |
 | Crowding falloff | whether it fades gradually or stops suddenly |
 
-**Rules**: a grid. Each row is one color, and each square is how it reacts to the color above. Drag a square up (green)
-to attract, down (red) to repel. Changing a square switches to **Custom**. Rules don't have to be mutual: if red is
+**Rules**: the same four choices as in the tray menu, and a grid. Each row is one color, and each square is how it reacts to the color above. Drag a square up (green)
+to attract, down (red) to repel. Changing a square makes the
+rules on screen your **Custom** ones. Rules don't have to be mutual: if red is
 attracted to blue and blue is repelled by red, red chases blue around.
 
 **Random**: how random rules are made.
@@ -96,7 +98,7 @@ attracted to blue and blue is repelled by red, red chases blue around.
 | Same-color attraction | whether colors stick to their own kind |
 | Same-color variation | how much that differs between colors |
 | Drift speed | for **Drift slowly** |
-| Minutes per universe | for **New every few minutes** |
+| Minutes between new rules | for **New rules every few minutes** |
 
 **Mouse**: radius and strength of hovering, gravity and the burst, and which way gravity rotates.
 

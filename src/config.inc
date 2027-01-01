@@ -21,7 +21,7 @@
 %define SELF_VARY   0.4             ; ...give or take this much of the random rule
 %define MORPH       0.03            ; how fast new rules blend in, per step
 %define WALK        0.74            ; drift mode: random-walk size per step (range is +-50)
-%define EVOLVE_FRAMES 10800         ; "new universe" mode: every 3 min at 60 fps
+%define EVOLVE_FRAMES 10800         ; "new rules every few minutes": every 3 min at 60 fps
 ; what "Custom" starts as: row = who reacts, column = to whom, -50 = strongly attracted, 50 = repelled
 %define RULES \
     -31.0, 49.5, 20.0, 26.0, -5.0, -8.5, -50.0, -14.0, \
@@ -69,7 +69,7 @@
 %define DIM 0
 %endif
 %ifndef MODE
-%define MODE 3                     ; 0 drift, 1 new universe every few min, 3 custom
+%define MODE 3                     ; 0 drift, 1 new rules every few min, 2 random, 3 custom
 %endif
 %ifndef MINBUILD
 %define MINBUILD 26100             ; Windows 11 24H2: where the desktop is built the way main.asm expects

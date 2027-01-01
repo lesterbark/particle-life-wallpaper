@@ -406,6 +406,47 @@ sim_apply:
     vmovdqa [ncym1], ymm0
     LEAVE_ALL
 
+; void sim_scatter(void): every particle to a random place, standing still. Keeps the rules.
+global sim_scatter
+sim_scatter:
+    ENTER_ALL
+    vmovss xmm6, [size2]
+    vmovss xmm7, [size2+4]
+    mov ebp, [npart]
+    lea r8, [px]
+    lea r9, [py]
+    lea r10, [vx]
+    lea r11, [vy]
+    lea rsi, [ty]
+    xor ecx, ecx
+.p: call rngf
+    vmulss xmm0, xmm0, xmm6
+    vmovss [r8+rcx*4], xmm0
+    call rngf
+    vmulss xmm0, xmm0, xmm7
+    vmovss [r9+rcx*4], xmm0
+    call rng
+    mov ebx, [s_types]
+    imul rbx, rax
+    shr rbx, 32
+    call rng                        ; size: smaller of two rolls, so big dots are rare
+    mov edx, eax
+    shr eax, 30
+    shr edx, 28
+    and edx, 3
+    cmp eax, edx
+    cmova eax, edx
+    shl eax, 8
+    or eax, ebx
+    mov [rsi+rcx*4], eax
+    xor eax, eax
+    mov [r10+rcx*4], eax
+    mov [r11+rcx*4], eax
+    inc ecx
+    cmp ecx, ebp
+    jb .p
+    LEAVE_ALL
+
 ; void sim_init(int w, int h): place particles; rules are made on the first call only
 global sim_init
 sim_init:
@@ -449,40 +490,7 @@ sim_init:
     cmp eax, ebx
     cmova eax, ebx
     mov [npart], eax
-    mov ebp, eax
-    ; particles
-    lea r8, [px]
-    lea r9, [py]
-    lea r10, [vx]
-    lea r11, [vy]
-    lea rsi, [ty]
-    xor ecx, ecx
-.p: call rngf
-    vmulss xmm0, xmm0, xmm6
-    vmovss [r8+rcx*4], xmm0
-    call rngf
-    vmulss xmm0, xmm0, xmm7
-    vmovss [r9+rcx*4], xmm0
-    call rng
-    mov ebx, [s_types]
-    imul rbx, rax
-    shr rbx, 32
-    call rng                        ; size: smaller of two rolls, so big dots are rare
-    mov edx, eax
-    shr eax, 30
-    shr edx, 28
-    and edx, 3
-    cmp eax, edx
-    cmova eax, edx
-    shl eax, 8
-    or eax, ebx
-    mov [rsi+rcx*4], eax
-    xor eax, eax
-    mov [r10+rcx*4], eax
-    mov [r11+rcx*4], eax
-    inc ecx
-    cmp ecx, ebp
-    jb .p
+    call sim_scatter
 
     cmp dword [have_rules], 0
     jne .done

@@ -35,9 +35,10 @@ WSTR s_defview, 'SHELLDLL_DefView'
 WSTR s_taskbar, 'TaskbarCreated'
 WSTR s_run,     'Software\Microsoft\Windows\CurrentVersion\Run'
 WSTR s_name,    'ParticleWallpaper'
-WSTR s_new,     'New universe'
+WSTR s_restart, 'Restart particles'
 WSTR s_drift,   'Rules: drift slowly'
-WSTR s_evolve,  'Rules: new universe every few minutes'
+WSTR s_evolve,  'Rules: new rules every few minutes'
+WSTR s_random,  'Rules: random (click again for others)'
 WSTR s_own,     'Rules: custom'
 WSTR s_load,    'Load slot'
 WSTR s_save,    'Save to slot'
@@ -75,13 +76,13 @@ WSTR s_mixed,   'Mixed sizes'        ; same
 WSTR s_pause,   'Pause'
 WSTR s_boot,    'Start with Windows'
 WSTR s_exit,    'Exit'
-WSTR s_tip,     'Particle Life (left-click: new universe)'
+WSTR s_tip,     'Particle Life (left-click: restart particles)'
 s_tip_end:
 align 16
 c_vmix:    times 4 dd 0.35
 dirty:     dd 0                     ; from the panel: 1 = values changed, 2 = and it let go of them
 align 8
-mode:      dq MODE                  ; 0 drift, 1 new universe every few min, 3 custom
+mode:      dq MODE                  ; 0 drift, 1 new rules every few min, 2 random, 3 custom
 modesize:  dq 4
 membsize:  dq 4
 userpause: dq 0
@@ -125,6 +126,7 @@ gy:        resq 1
 covered:   resq 1
 ready:     resq 1                   ; window and graphics both exist
 wantrules: resq 1
+wantrestart: resq 1
 repaint:   resq 1
 msg_tb:    resq 1
 lastpt:    resd 2
@@ -204,8 +206,7 @@ start:
     INVOKE RegGetValueW, HKCU, s_key, s_mode, 0x10, 0, mode, modesize
     cmp qword [mode], 3
     ja .custom
-    cmp qword [mode], 2             ; an old "stay fixed"
-    jne .modeok
+    jmp .modeok
 .custom:
     mov qword [mode], 3
 .modeok:
@@ -322,13 +323,13 @@ wndproc:
     ret
 .tray:
     cmp r9d, 0x202                  ; left button up
-    je .newrules
+    je .restart
     cmp r9d, 0x205                  ; right button up
     je menu
     xor eax, eax
     ret
-.newrules:
-    mov qword [wantrules], 1
+.restart:
+    mov qword [wantrestart], 1
     xor eax, eax
     ret
 
@@ -344,10 +345,11 @@ menu:
     sub rsp, 72
     call CreatePopupMenu
     mov rbx, rax
-    INVOKE AppendMenuW, rbx, 0, 1, s_new
+    INVOKE AppendMenuW, rbx, 0, 1, s_restart
     INVOKE AppendMenuW, rbx, 0x800, 0, 0
     INVOKE AppendMenuW, rbx, 0, 10, s_drift
     INVOKE AppendMenuW, rbx, 0, 11, s_evolve
+    INVOKE AppendMenuW, rbx, 0, 12, s_random
     INVOKE AppendMenuW, rbx, 0, 13, s_own
     mov rsi, [mode]
     add rsi, 10
@@ -487,7 +489,7 @@ command:
     pop rbx
     ret
 .new:
-    mov qword [wantrules], 1
+    mov qword [wantrestart], 1
     jmp .done
 .save:
     lea ecx, [rsi-34]
@@ -502,6 +504,10 @@ command:
     jmp .done
 .mode:
     sub esi, 10
+    cmp esi, 2
+    jne .setmode
+    mov qword [wantrules], 1        ; every click shuffles them
+.setmode:
     mov [mode], rsi
     INVOKE RegSetKeyValueW, HKCU, s_key, s_mode, 4, mode, 4
     jmp .done
@@ -990,6 +996,14 @@ render_thread:
 .nopoll:
     cmp qword [ready], 0
     je .idle
+    cmp qword [wantrestart], 0
+    je .norestart
+    mov qword [wantrestart], 0
+    call sim_scatter
+    mov dword [tillstep], 0
+    mov dword [moved], 1
+    mov qword [repaint], 1          ; shows even while paused
+.norestart:
     cmp qword [wantrules], 0
     jne .rules
     cmp qword [mode], 1
@@ -1002,11 +1016,8 @@ render_thread:
     mov qword [wantrules], 0
     mov dword [age], 0
     call sim_new_rules
-    cmp qword [mode], 3
-    jne .norules
-    mov dword [use_custom], 0       ; the new ones are the custom rules now. They're only
-    call shape_rules                ; written down when the user edits or saves them
-    call custom_start
+    mov dword [use_custom], 0
+    call shape_rules                ; so the settings window shows them even while paused
 .norules:
     mov rax, [covered]
     or rax, [userpause]

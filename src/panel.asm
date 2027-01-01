@@ -126,7 +126,7 @@ rowtab:
     ROW 2, 'Same-color attraction', 'repel', 'attract', -1.0, 1.0, 0.02, 2, 0, 0
     ROW 2, 'Same-color variation', 'uniform', 'varied', 0.0, 1.0, 0.05, 2, 0, 0
     ROW 2, 'Drift speed', 'none', 'fast', 0.0, 20.0, 0.1, 1, 1, 0
-    ROW 2, 'Minutes per universe', 'short', 'long', 0.25, 60.0, 0.25, 2, 1, 0
+    ROW 2, 'Minutes between new rules', 'short', 'long', 0.25, 60.0, 0.25, 2, 1, 0
     ROW 3, 'Hover radius', 'small', 'large', 20.0, 800.0, 5.0, 0, 0, 0
     ROW 3, 'Hover force', 'attract', 'repel', -1000.0, 1000.0, 10.0, 0, 0, 0
     ROW 3, 'Hover drag', 'none', 'strong', 0.0, 100.0, 1.0, 0, 0, 0
@@ -145,8 +145,7 @@ rowtab_end:
   %error "rowtab and settable don't match"
 %endif
 tabnames:  dq t_sim, t_rules, t_random, t_mouse, t_look
-modebuttons: dq t_drift, t_evolve, t_own       ; text; mode, x, width
-           dd 0, 16, 112, 1, 132, 176, 3, 312, 112
+modenames: dq t_drift, t_evolve, t_random2, t_own      ; modes 0-3
 switches:  dq s_memb, membranes, s_smooth, smooth, s_mixed, mixed, t_dim, dimlone     ; commands 6-9
 pow10:     dd 1.0, 10.0, 100.0, 1000.0
 f_abs:     dd 0x7fffffff
@@ -183,7 +182,8 @@ WSTR t_random,  'Random'
 WSTR t_mouse,   'Mouse'
 WSTR t_look,    'Look'
 WSTR t_drift,   'Drift slowly'
-WSTR t_evolve,  'New every few minutes'
+WSTR t_evolve,  'New rules every few minutes'
+WSTR t_random2, 'Random rules'
 WSTR t_own, 'Custom'
 WSTR t_reset, 'Reset this page'
 WSTR t_file,    'Open settings file'
@@ -198,7 +198,7 @@ WSTR t_meh,     'ignores'
 WSTR t_colors, 'Colors (the last one is the background)'
 WSTR r_own, 'Inactive while custom rules are in use'
 WSTR r_drift, 'Requires "Drift slowly"'
-WSTR r_evolve, 'Requires "New every few minutes"'
+WSTR r_evolve,  'Requires "New rules every few minutes"'
 WSTR r_memb, 'Requires Membranes'
 WSTR r_dim, 'Requires Dim lone particles'
 
@@ -753,19 +753,23 @@ panel_ui:
 .rules:
     xor ebx, ebx
 .mode:
-    lea rax, [modebuttons]
+    mov r12d, ebx
+    and r12d, 1
+    imul r12d, r12d, 206
+    add r12d, 16
+    mov r14d, ebx
+    shr r14d, 1
+    imul r14d, r14d, 38
+    add r14d, 58
+    lea rax, [modenames]
     mov rsi, [rax+rbx*8]
-    lea ecx, [rbx+rbx*2]
-    mov ebp, [rax+rcx*4+24]
-    mov r12d, [rax+rcx*4+28]
-    mov r14d, [rax+rcx*4+32]
     xor edi, edi
-    cmp rbp, [mode]
+    cmp rbx, [mode]
     sete dil
-    add ebp, 10
-    BUTTON r12d, 76, r14d, 36, rsi, ebp, edi
+    lea ebp, [rbx+10]
+    BUTTON r12d, r14d, 202, 34, rsi, ebp, edi
     inc ebx
-    cmp ebx, 3
+    cmp ebx, 4
     jb .mode
     TEXT 24, 138, 392, 20, t_legend, C_MUTED, LEFT_ | SMALLF
     ; the grid: 8 x 8 at most
@@ -870,7 +874,7 @@ panel_ui:
     TEXT 24, 550, 392, 24, t_grid, C_MUTED, CENTER | SMALLF
 .ruleend:
     xor edi, edi
-    BUTTON 16, 612, 202, 32, s_new, 1, edi
+    BUTTON 16, 612, 202, 32, s_restart, 1, edi
     BUTTON 222, 612, 202, 32, t_file, 21, edi
 .done:
     ; save slots, on every page
